@@ -60,15 +60,17 @@ Lutece 8 sert les pages avec les en-têtes de sécurité gérés dans **Gestion 
 Le script Liquibase `init_core_genericattributes-openstreetmap.sql` (LUT-34298) complète, à l'installation du module, les en-têtes Content-Security-Policy de type `page` : il ajoute `https://*.tile.openstreetmap.org` à `img-src` (tuiles) et `https://nominatim.openstreetmap.org` à `connect-src` (géocodage). La carte n'a besoin de rien d'autre.
 
  
-* Le script s'exécute une fois, et pas du tout si une Content-Security-Policy de type `page` contient déjà `tile.openstreetmap.org` . Une valeur sans directive `img-src` ou `connect-src` n'est pas modifiée.
+* Le script s'exécute une fois, et pas du tout si une Content-Security-Policy de type `page` contient déjà `tile.openstreetmap.org` . Une valeur sans directive `img-src` ou `connect-src` n'est pas modifiée : si la CSP du site n'a pas ces directives (politique personnalisée avec `default-src` seul, ou valeurs personnalisées par motif d'URL), ajouter les deux sources à la main dans l'écran **Gestion des en-têtes de sécurité** du core.
 * Si la politique est modifiée ensuite, ou si une exception de l'en-tête Content-Security-Policy couvre une page qui affiche une carte (la valeur d'une exception remplace toute la valeur de l'en-tête), y garder ces deux hôtes.
 * Ne pas ajouter de valeurs comme `*` , `'unsafe-eval'` ou `frame-src *` : les scripts et les styles du module sont servis par le site lui-même.
 
  **Cross-Origin-Embedder-Policy** 
 
-La valeur par défaut du core est `require-corp` . Les tuiles sont demandées sans l'option `crossOrigin` de Leaflet, et les serveurs de tuiles OpenStreetMap n'envoient pas d'en-tête `Cross-Origin-Resource-Policy` : le navigateur les bloque et la carte reste grise (LUT-32467, correctif attendu dans `genericattributes_openstreetmap.js` ). Les requêtes vers Nominatim ne sont pas concernées. En attendant le correctif, garder la valeur globale de l'en-tête et créer pour cet en-tête une exception limitée aux pages qui affichent une carte, avec la valeur `credentialless` , par exemple avec le motif d'URL `/jsp/site/Portal.jsp?page=forms*` pour les formulaires du front office : les tuiles sont alors chargées sans cookies et la page reste isolée des autres origines. Ne pas utiliser `unsafe-none` .
+La valeur par défaut du core, `require-corp` , ne demande rien pour la carte : la couche de tuiles est chargée en mode CORS (option `crossOrigin` de Leaflet) et les serveurs de tuiles OpenStreetMap envoient les en-têtes CORS ( `Access-Control-Allow-Origin` ). Les requêtes vers Nominatim sont elles aussi des requêtes CORS. Ne pas créer d'exception de cet en-tête pour les pages qui affichent une carte. Si le serveur de tuiles est remplacé, le serveur de tuiles doit envoyer les en-têtes CORS ( `Access-Control-Allow-Origin` ).
 
-Un motif d'exception (style Ant) est comparé à l'URL avec sa chaîne de requête, et à chaque paramètre de la requête pris seul.
+ **Autres en-têtes** 
+
+Les en-têtes de sécurité des pages (Content-Security-Policy, Cross-Origin-Embedder-Policy et les autres) sont gérés uniquement par la fonctionnalité d'en-têtes de sécurité du core ( **Gestion des en-têtes de sécurité** ) : le module ne pose aucun en-tête lui-même et ajoute ce dont il a besoin à ces en-têtes par son script Liquibase d'initialisation.
 
 
 [Maven documentation and reports](https://dev.lutece.paris.fr/plugins/module-genericattributes-openstreetmap/)

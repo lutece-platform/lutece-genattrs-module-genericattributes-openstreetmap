@@ -3,8 +3,11 @@
 		return;
 	}
 	const TILES = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+	// crossOrigin: the tiles are requested in CORS mode, so the pages served with Cross-Origin-Embedder-Policy
+	// require-corp (default value of the security headers of the core) accept them
 	const OPTIONS = {
 		attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+		crossOrigin: true,
 		minZoom: 0,
 		maxZoom: 18
 	};

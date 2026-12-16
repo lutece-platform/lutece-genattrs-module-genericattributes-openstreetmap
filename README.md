@@ -60,15 +60,17 @@ Lutece 8 serves the pages with the security headers managed in **Security header
 The Liquibase script `init_core_genericattributes-openstreetmap.sql` (LUT-34298) completes, at the installation of the module, the Content-Security-Policy headers of type `page` : it adds `https://*.tile.openstreetmap.org` to `img-src` (tiles) and `https://nominatim.openstreetmap.org` to `connect-src` (geocoding). Nothing else is needed for the map.
 
  
-* The script runs once, and not at all if a Content-Security-Policy of type `page` already contains `tile.openstreetmap.org` . A value without `img-src` or `connect-src` directive is not changed.
+* The script runs once, and not at all if a Content-Security-Policy of type `page` already contains `tile.openstreetmap.org` . A value without `img-src` or `connect-src` directive is not changed: if the CSP of the site has no such directive (custom policy with `default-src` alone, or custom values defined for URL patterns), add the two sources by hand in the **Security header Management** screen of the core.
 * If the policy is changed afterwards, or if an exception of the Content-Security-Policy header covers a page that displays a map (the value of an exception replaces the whole value of the header), keep these two hosts in it.
 * Do not add values such as `*` , `'unsafe-eval'` or `frame-src *` : the scripts and styles of the module are served by the site itself.
 
  **Cross-Origin-Embedder-Policy** 
 
-The default value of the core is `require-corp` . The tiles are requested without the `crossOrigin` option of Leaflet, and the OpenStreetMap tile servers send no `Cross-Origin-Resource-Policy` header: the browser blocks them and the map stays grey (LUT-32467, fix expected in `genericattributes_openstreetmap.js` ). The requests to Nominatim are not affected. Until the fix, keep the global value of the header and create an exception for this header restricted to the pages that display a map, with the value `credentialless` , for instance with the URL pattern `/jsp/site/Portal.jsp?page=forms*` for the forms of the front office: the tiles are then loaded without cookies, and the page stays cross-origin isolated. Do not use `unsafe-none` .
+The default value of the core, `require-corp` , needs nothing for the map: the tile layer is loaded in CORS mode ( `crossOrigin` option of Leaflet) and the OpenStreetMap tile servers send the CORS headers ( `Access-Control-Allow-Origin` ). The requests to Nominatim are CORS requests too. Do not create an exception of this header for the pages that display a map. If the tile server is replaced, the new tile server must send the CORS headers ( `Access-Control-Allow-Origin` ).
 
-A pattern of exception (Ant style) is compared to the URL with its query string, and to each parameter of the query alone.
+ **Other headers** 
+
+The security headers of the pages (Content-Security-Policy, Cross-Origin-Embedder-Policy and the others) are managed only by the security headers feature of the core ( **Security header Management** ): the module sets no header itself, and adds what it needs to these headers with its Liquibase init script.
 
 
 [Maven documentation and reports](https://dev.lutece.paris.fr/plugins/module-genericattributes-openstreetmap/)
