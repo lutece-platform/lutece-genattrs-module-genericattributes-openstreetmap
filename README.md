@@ -57,10 +57,10 @@ Lutece 8 serves the pages with the security headers managed in **Security header
 
  **Content-Security-Policy** 
 
-The Liquibase script `init_core_genericattributes-openstreetmap.sql` (LUT-34298) completes, at the installation of the module, the Content-Security-Policy headers of type `page` : it adds `https://*.tile.openstreetmap.org` to `img-src` (tiles) and `https://nominatim.openstreetmap.org` to `connect-src` (geocoding). Nothing else is needed for the map.
+The Liquibase script `init_core_genericattributes-openstreetmap.sql` (LUT-34298, LUT-32467) completes, at the installation of the module, each Content-Security-Policy header of type `page` and its custom values defined for URL patterns: it adds `https://*.tile.openstreetmap.org` to `img-src` (tiles) and `https://nominatim.openstreetmap.org` to `connect-src` (geocoding). A site that installed the module in 2.0.x gets the same changes from the upgrade script `update_core_genericattributes-openstreetmap-2.0.0-2.1.0.sql` . Nothing else is needed for the map.
 
  
-* The script runs once, and not at all if a Content-Security-Policy of type `page` already contains `tile.openstreetmap.org` . A value without `img-src` or `connect-src` directive is not changed: if the CSP of the site has no such directive (custom policy with `default-src` alone, or custom values defined for URL patterns), add the two sources by hand in the **Security header Management** screen of the core.
+* A value that already holds a source is not changed. A value without `img-src` or `connect-src` directive (custom policy with `default-src` alone, for instance), or that would exceed 1024 characters with the source, is not changed either: the startup log then shows a warning (precondition failed on a changeset of the module), and the two sources must be added by hand in the **Security header Management** screen of the core.
 * If the policy is changed afterwards, or if an exception of the Content-Security-Policy header covers a page that displays a map (the value of an exception replaces the whole value of the header), keep these two hosts in it.
 * Do not add values such as `*` , `'unsafe-eval'` or `frame-src *` : the scripts and styles of the module are served by the site itself.
 

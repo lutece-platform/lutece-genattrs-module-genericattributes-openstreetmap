@@ -1,8 +1,36 @@
 -- liquibase formatted sql
 -- changeset genericattributes-openstreetmap:init_core_genericattributes-openstreetmap.sql
--- preconditions onFail:MARK_RAN onError:WARN
--- precondition-sql-check expectedResult:0 SELECT COUNT(*) FROM core_admin_security_header WHERE name = 'Content-Security-Policy' AND type = 'page' AND value LIKE '%tile.openstreetmap.org%'
 -- The map loads its tiles from *.tile.openstreetmap.org (img-src) and reads the address of a point from nominatim.openstreetmap.org (connect-src):
--- both sources are added to the Content-Security-Policy of the pages, otherwise the browser blocks them and the map stays empty
-UPDATE core_admin_security_header SET value = REPLACE( value, 'img-src ', 'img-src https://*.tile.openstreetmap.org ' ) WHERE name = 'Content-Security-Policy' AND type = 'page' AND value LIKE '%img-src %';
-UPDATE core_admin_security_header SET value = REPLACE( value, 'connect-src ', 'connect-src https://nominatim.openstreetmap.org ' ) WHERE name = 'Content-Security-Policy' AND type = 'page' AND value LIKE '%connect-src %' AND value NOT LIKE '%nominatim.openstreetmap.org%';
+-- both sources are added to each Content-Security-Policy of type page and to its custom values (URL patterns), otherwise the browser blocks
+-- them and the map stays empty. A row is changed only if it has the directive, lacks the source and stays within the 1024 characters of
+-- the column: the statements can run again without changing anything more.
+UPDATE core_admin_security_header SET value = REPLACE( value, 'img-src ', 'img-src https://*.tile.openstreetmap.org ' )
+ WHERE name = 'Content-Security-Policy' AND type = 'page' AND value LIKE '%img-src %' AND value NOT LIKE '%tile.openstreetmap.org%'
+ AND CHAR_LENGTH( REPLACE( value, 'img-src ', 'img-src https://*.tile.openstreetmap.org ' ) ) <= 1024;
+UPDATE core_admin_security_header SET value = REPLACE( value, 'connect-src ', 'connect-src https://nominatim.openstreetmap.org ' )
+ WHERE name = 'Content-Security-Policy' AND type = 'page' AND value LIKE '%connect-src %' AND value NOT LIKE '%nominatim.openstreetmap.org%'
+ AND CHAR_LENGTH( REPLACE( value, 'connect-src ', 'connect-src https://nominatim.openstreetmap.org ' ) ) <= 1024;
+UPDATE core_admin_security_header_config_item SET header_custom_value = REPLACE( header_custom_value, 'img-src ', 'img-src https://*.tile.openstreetmap.org ' )
+ WHERE id_security_header IN ( SELECT id_security_header FROM core_admin_security_header WHERE name = 'Content-Security-Policy' AND type = 'page' )
+ AND header_custom_value LIKE '%img-src %' AND header_custom_value NOT LIKE '%tile.openstreetmap.org%'
+ AND CHAR_LENGTH( REPLACE( header_custom_value, 'img-src ', 'img-src https://*.tile.openstreetmap.org ' ) ) <= 1024;
+UPDATE core_admin_security_header_config_item SET header_custom_value = REPLACE( header_custom_value, 'connect-src ', 'connect-src https://nominatim.openstreetmap.org ' )
+ WHERE id_security_header IN ( SELECT id_security_header FROM core_admin_security_header WHERE name = 'Content-Security-Policy' AND type = 'page' )
+ AND header_custom_value LIKE '%connect-src %' AND header_custom_value NOT LIKE '%nominatim.openstreetmap.org%'
+ AND CHAR_LENGTH( REPLACE( header_custom_value, 'connect-src ', 'connect-src https://nominatim.openstreetmap.org ' ) ) <= 1024;
+
+-- Policies still without a source (no img-src or connect-src directive, or a value that would exceed the 1024 characters of the
+-- column) are not changed: the two changesets below only write a warning in the startup log (onFail:WARN), the sources are then
+-- added by hand in the back office screen Security header Management of the core (see README). Their statement changes nothing.
+
+-- changeset genericattributes-openstreetmap:init_core_genericattributes-openstreetmap.sql-rev1
+-- preconditions onFail:WARN onError:WARN
+-- precondition-sql-check expectedResult:0 SELECT COUNT(*) FROM core_admin_security_header WHERE name = 'Content-Security-Policy' AND type = 'page' AND ( value NOT LIKE '%tile.openstreetmap.org%' OR value NOT LIKE '%nominatim.openstreetmap.org%' )
+-- comment WARNING: a Content-Security-Policy of type page lacks https://*.tile.openstreetmap.org (img-src) or https://nominatim.openstreetmap.org (connect-src): add them in Security header Management, otherwise the OpenStreetMap map stays empty
+UPDATE core_admin_security_header SET value = value WHERE 1 = 0;
+
+-- changeset genericattributes-openstreetmap:init_core_genericattributes-openstreetmap.sql-rev2
+-- preconditions onFail:WARN onError:WARN
+-- precondition-sql-check expectedResult:0 SELECT COUNT(*) FROM core_admin_security_header_config_item WHERE id_security_header IN ( SELECT id_security_header FROM core_admin_security_header WHERE name = 'Content-Security-Policy' AND type = 'page' ) AND header_custom_value IS NOT NULL AND ( header_custom_value NOT LIKE '%tile.openstreetmap.org%' OR header_custom_value NOT LIKE '%nominatim.openstreetmap.org%' )
+-- comment WARNING: a custom value (URL pattern) of a Content-Security-Policy of type page lacks https://*.tile.openstreetmap.org (img-src) or https://nominatim.openstreetmap.org (connect-src): add them in Security header Management if the pattern covers a page with a map
+UPDATE core_admin_security_header_config_item SET header_custom_value = header_custom_value WHERE 1 = 0;

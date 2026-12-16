@@ -57,10 +57,10 @@ Lutece 8 sert les pages avec les en-têtes de sécurité gérés dans **Gestion 
 
  **Content-Security-Policy** 
 
-Le script Liquibase `init_core_genericattributes-openstreetmap.sql` (LUT-34298) complète, à l'installation du module, les en-têtes Content-Security-Policy de type `page` : il ajoute `https://*.tile.openstreetmap.org` à `img-src` (tuiles) et `https://nominatim.openstreetmap.org` à `connect-src` (géocodage). La carte n'a besoin de rien d'autre.
+Le script Liquibase `init_core_genericattributes-openstreetmap.sql` (LUT-34298, LUT-32467) complète, à l'installation du module, chaque en-tête Content-Security-Policy de type `page` et ses valeurs personnalisées par motif d'URL : il ajoute `https://*.tile.openstreetmap.org` à `img-src` (tuiles) et `https://nominatim.openstreetmap.org` à `connect-src` (géocodage). Un site qui a installé le module en 2.0.x reçoit les mêmes modifications du script de montée de version `update_core_genericattributes-openstreetmap-2.0.0-2.1.0.sql` . La carte n'a besoin de rien d'autre.
 
  
-* Le script s'exécute une fois, et pas du tout si une Content-Security-Policy de type `page` contient déjà `tile.openstreetmap.org` . Une valeur sans directive `img-src` ou `connect-src` n'est pas modifiée : si la CSP du site n'a pas ces directives (politique personnalisée avec `default-src` seul, ou valeurs personnalisées par motif d'URL), ajouter les deux sources à la main dans l'écran **Gestion des en-têtes de sécurité** du core.
+* Une valeur qui contient déjà une source n'est pas modifiée. Une valeur sans directive `img-src` ou `connect-src` (politique personnalisée avec `default-src` seul, par exemple), ou qui dépasserait 1024 caractères avec la source, n'est pas modifiée non plus : le journal de démarrage affiche alors un avertissement (précondition en échec sur un changeset du module), et il faut ajouter les deux sources à la main dans l'écran **Gestion des en-têtes de sécurité** du core.
 * Si la politique est modifiée ensuite, ou si une exception de l'en-tête Content-Security-Policy couvre une page qui affiche une carte (la valeur d'une exception remplace toute la valeur de l'en-tête), y garder ces deux hôtes.
 * Ne pas ajouter de valeurs comme `*` , `'unsafe-eval'` ou `frame-src *` : les scripts et les styles du module sont servis par le site lui-même.
 
