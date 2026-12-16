@@ -1,12 +1,60 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <document>
-	<properties>
-		<title>Plugin</title>
-	</properties>
-	<body>
-		<section name="Plugin">
-			<subsection name="Introduction">
-			</subsection>
-		</section>
-	</body>
+    <properties>
+        <title>Module genericattributes openstreetmap</title>
+    </properties>
+    <body>
+        <section name="Module genericattributes openstreetmap">
+            <subsection name="Introduction">
+                <p>This module adds the map provider <b>OpenStreet Map</b> to the geolocation questions of <code>plugin-genericattributes</code>, used by <code>plugin-forms</code> and <code>plugin-appointment</code>. The question then displays a Leaflet map (Leaflet 1.9.4 is shipped with the module) with the OpenStreetMap tiles:</p>
+                <ul>
+                    <li>a click on the map places the marker, fills the coordinates of the question (X, Y) and looks for the address of the point with the reverse geocoding of Nominatim; the address found fills the address field of the question, and the OpenStreetMap id and type of the place fill its <code>idAddress</code> and <code>geometry</code> fields; when no address is found, the address already entered is kept and a message is displayed;</li>
+                    <li>the button <b>Show on the map</b> places the marker at the coordinates of the question;</li>
+                    <li>in read only mode, the map shows the marker of the answer.</li>
+                </ul>
+                <p>Without coordinates, the map is centred on Paris. The tile server (<code>https://{s}.tile.openstreetmap.org</code>) and the geocoding server (<code>https://nominatim.openstreetmap.org</code>) are fixed in <code>genericattributes_openstreetmap.js</code>: no property changes them, and the site must respect the usage policies of these public OpenStreetMap services.</p>
+            </subsection>
+            <subsection name="Dependencies">
+                <ul>
+                    <li><code>lutece-core</code> 8.1 or later;</li>
+                    <li><code>plugin-genericattributes</code> 3.2 or later.</li>
+                </ul>
+            </subsection>
+            <subsection name="Installation">
+                <p>The module is part of <code>forms-starter</code>: a site built on this starter has nothing to add. Otherwise add the dependency to the <code>pom.xml</code> of the site; its version is managed by the Lutece BOM (<code>lutece-bom</code>).</p>
+                <p>
+                    <pre>
+&lt;dependency&gt;
+    &lt;groupId&gt;fr.paris.lutece.plugins&lt;/groupId&gt;
+    &lt;artifactId&gt;module-genericattributes-openstreetmap&lt;/artifactId&gt;
+    &lt;type&gt;lutece-plugin&lt;/type&gt;
+&lt;/dependency&gt;
+                    </pre>
+                </p>
+                <p>Enable the plugin <code>genericattributes-openstreetmap</code> in <b>Plugins Management</b>. In the back office of <code>plugin-forms</code>, choose <b>OpenStreet Map</b> in the <b>Map</b> field of a geolocation question.</p>
+            </subsection>
+            <subsection name="Configuration">
+                <p>Properties read by the module, defined in <code>WEB-INF/conf/plugins/form-openstreetmap.properties</code> and overridable in <code>WEB-INF/conf/override/plugins/</code>:</p>
+                <table>
+                    <tr><th>Property</th><th>Value in the file</th><th>Use</th></tr>
+                    <tr><td><code>genericattributes-openstreetmap.key</code></td><td><code>openstreetmap</code></td><td>Key of the provider, stored with each geolocation question that uses it. Do not change it once questions use the provider: they would no longer find it, and the templates of <code>plugin-forms</code> test the value <code>openstreetmap</code>.</td></tr>
+                    <tr><td><code>genericattributes-openstreetmap.displayName</code></td><td><code>OpenStreet Map</code></td><td>Name of the provider in the list of map providers of a geolocation question.</td></tr>
+                </table>
+                <p>The code has no default value for these two properties: keep them defined.</p>
+            </subsection>
+            <subsection name="Security headers">
+                <p>Lutece 8 serves the pages with the security headers managed in <b>Security header Management</b>.</p>
+                <p><b>Content-Security-Policy</b></p>
+                <p>The Liquibase script <code>init_core_genericattributes-openstreetmap.sql</code> (LUT-34298) completes, at the installation of the module, the Content-Security-Policy headers of type <code>page</code>: it adds <code>https://*.tile.openstreetmap.org</code> to <code>img-src</code> (tiles) and <code>https://nominatim.openstreetmap.org</code> to <code>connect-src</code> (geocoding). Nothing else is needed for the map.</p>
+                <ul>
+                    <li>The script runs once, and not at all if a Content-Security-Policy of type <code>page</code> already contains <code>tile.openstreetmap.org</code>. A value without <code>img-src</code> or <code>connect-src</code> directive is not changed.</li>
+                    <li>If the policy is changed afterwards, or if an exception of the Content-Security-Policy header covers a page that displays a map (the value of an exception replaces the whole value of the header), keep these two hosts in it.</li>
+                    <li>Do not add values such as <code>*</code>, <code>'unsafe-eval'</code> or <code>frame-src *</code>: the scripts and styles of the module are served by the site itself.</li>
+                </ul>
+                <p><b>Cross-Origin-Embedder-Policy</b></p>
+                <p>The default value of the core is <code>require-corp</code>. The tiles are requested without the <code>crossOrigin</code> option of Leaflet, and the OpenStreetMap tile servers send no <code>Cross-Origin-Resource-Policy</code> header: the browser blocks them and the map stays grey (LUT-32467, fix expected in <code>genericattributes_openstreetmap.js</code>). The requests to Nominatim are not affected. Until the fix, keep the global value of the header and create an exception for this header restricted to the pages that display a map, with the value <code>credentialless</code>, for instance with the URL pattern <code>/jsp/site/Portal.jsp?page=forms*</code> for the forms of the front office: the tiles are then loaded without cookies, and the page stays cross-origin isolated. Do not use <code>unsafe-none</code>.</p>
+                <p>A pattern of exception (Ant style) is compared to the URL with its query string, and to each parameter of the query alone.</p>
+            </subsection>
+        </section>
+    </body>
 </document>

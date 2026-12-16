@@ -1,0 +1,78 @@
+![](https://dev.lutece.paris.fr/jenkins/buildStatus/icon?job=genattrs-module-genericattributes-openstreetmap-deploy)
+[![Alerte](https://dev.lutece.paris.fr/sonar/api/project_badges/measure?project=fr.paris.lutece.plugins%3Amodule-genericattributes-openstreetmap&metric=alert_status)](https://dev.lutece.paris.fr/sonar/dashboard?id=fr.paris.lutece.plugins%3Amodule-genericattributes-openstreetmap)
+[![Line of code](https://dev.lutece.paris.fr/sonar/api/project_badges/measure?project=fr.paris.lutece.plugins%3Amodule-genericattributes-openstreetmap&metric=ncloc)](https://dev.lutece.paris.fr/sonar/dashboard?id=fr.paris.lutece.plugins%3Amodule-genericattributes-openstreetmap)
+[![Coverage](https://dev.lutece.paris.fr/sonar/api/project_badges/measure?project=fr.paris.lutece.plugins%3Amodule-genericattributes-openstreetmap&metric=coverage)](https://dev.lutece.paris.fr/sonar/dashboard?id=fr.paris.lutece.plugins%3Amodule-genericattributes-openstreetmap)
+
+# Module genericattributes openstreetmap
+
+## Introduction
+
+Ce module ajoute le fournisseur de carte **OpenStreet Map** aux questions de géolocalisation du `plugin-genericattributes` , utilisées par le `plugin-forms` et le `plugin-appointment` . La question affiche alors une carte Leaflet (Leaflet 1.9.4 est fourni avec le module) avec les tuiles OpenStreetMap :
+
+ 
+* un clic sur la carte place le marqueur, remplit les coordonnées de la question (X, Y) et cherche l'adresse du point par le géocodage inverse de Nominatim ; l'adresse trouvée remplit le champ adresse de la question, et l'identifiant et le type OpenStreetMap du lieu remplissent ses champs `idAddress` et `geometry` ; si aucune adresse n'est trouvée, l'adresse déjà saisie est gardée et un message est affiché ;
+* le bouton **Afficher sur la carte** place le marqueur aux coordonnées de la question ;
+* en lecture seule, la carte affiche le marqueur de la réponse.
+
+Sans coordonnées, la carte est centrée sur Paris. Le serveur de tuiles ( `https://{s}.tile.openstreetmap.org` ) et le serveur de géocodage ( `https://nominatim.openstreetmap.org` ) sont fixés dans `genericattributes_openstreetmap.js` : aucune propriété ne les change, et le site doit respecter les conditions d'utilisation de ces services publics d'OpenStreetMap.
+
+## Dépendances
+
+ 
+*  `lutece-core` 8.1 ou plus ;
+*  `plugin-genericattributes` 3.2 ou plus.
+
+## Installation
+
+Le module fait partie du `forms-starter` : un site construit sur ce starter n'a rien à ajouter. Sinon, ajouter la dépendance au `pom.xml` du site ; sa version est gérée par le BOM Lutece ( `lutece-bom` ).
+
+
+```
+
+<dependency>
+    <groupId>fr.paris.lutece.plugins</groupId>
+    <artifactId>module-genericattributes-openstreetmap</artifactId>
+    <type>lutece-plugin</type>
+</dependency>
+                    
+```
+
+
+Activer le plugin `genericattributes-openstreetmap` dans **Gestion des Plugins** . Dans le back office du `plugin-forms` , choisir **OpenStreet Map** dans le champ **Carte** d'une question de géolocalisation.
+
+## Configuration
+
+Propriétés lues par le module, définies dans `WEB-INF/conf/plugins/form-openstreetmap.properties` et surchargeables dans `WEB-INF/conf/override/plugins/` :
+
+| Propriété| Valeur dans le fichier| Rôle|
+|-----------------|-----------------|-----------------|
+|  `genericattributes-openstreetmap.key` |  `openstreetmap` | Clé du fournisseur, enregistrée avec chaque question de géolocalisation qui l'utilise. Ne pas la changer une fois que des questions utilisent le fournisseur : elles ne le retrouveraient plus, et les templates du `plugin-forms` testent la valeur `openstreetmap` .|
+|  `genericattributes-openstreetmap.displayName` |  `OpenStreet Map` | Nom du fournisseur dans la liste des fournisseurs de carte d'une question de géolocalisation.|
+
+Le code n'a pas de valeur par défaut pour ces deux propriétés : les garder définies.
+
+## En-têtes de sécurité
+
+Lutece 8 sert les pages avec les en-têtes de sécurité gérés dans **Gestion des en-têtes de sécurité** .
+
+ **Content-Security-Policy** 
+
+Le script Liquibase `init_core_genericattributes-openstreetmap.sql` (LUT-34298) complète, à l'installation du module, les en-têtes Content-Security-Policy de type `page` : il ajoute `https://*.tile.openstreetmap.org` à `img-src` (tuiles) et `https://nominatim.openstreetmap.org` à `connect-src` (géocodage). La carte n'a besoin de rien d'autre.
+
+ 
+* Le script s'exécute une fois, et pas du tout si une Content-Security-Policy de type `page` contient déjà `tile.openstreetmap.org` . Une valeur sans directive `img-src` ou `connect-src` n'est pas modifiée.
+* Si la politique est modifiée ensuite, ou si une exception de l'en-tête Content-Security-Policy couvre une page qui affiche une carte (la valeur d'une exception remplace toute la valeur de l'en-tête), y garder ces deux hôtes.
+* Ne pas ajouter de valeurs comme `*` , `'unsafe-eval'` ou `frame-src *` : les scripts et les styles du module sont servis par le site lui-même.
+
+ **Cross-Origin-Embedder-Policy** 
+
+La valeur par défaut du core est `require-corp` . Les tuiles sont demandées sans l'option `crossOrigin` de Leaflet, et les serveurs de tuiles OpenStreetMap n'envoient pas d'en-tête `Cross-Origin-Resource-Policy` : le navigateur les bloque et la carte reste grise (LUT-32467, correctif attendu dans `genericattributes_openstreetmap.js` ). Les requêtes vers Nominatim ne sont pas concernées. En attendant le correctif, garder la valeur globale de l'en-tête et créer pour cet en-tête une exception limitée aux pages qui affichent une carte, avec la valeur `credentialless` , par exemple avec le motif d'URL `/jsp/site/Portal.jsp?page=forms*` pour les formulaires du front office : les tuiles sont alors chargées sans cookies et la page reste isolée des autres origines. Ne pas utiliser `unsafe-none` .
+
+Un motif d'exception (style Ant) est comparé à l'URL avec sa chaîne de requête, et à chaque paramètre de la requête pris seul.
+
+
+[Maven documentation and reports](https://dev.lutece.paris.fr/plugins/module-genericattributes-openstreetmap/)
+
+
+
+ *generated by [xdoc2md](https://github.com/lutece-platform/tools-maven-xdoc2md-plugin) - do not edit directly.*

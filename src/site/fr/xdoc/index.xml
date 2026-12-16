@@ -1,12 +1,60 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <document>
-	<properties>
-		<title>Plugin</title>
-	</properties>
-	<body>
-		<section name="Plugin">
-			<subsection name="Introduction">
-			</subsection>
-		</section>
-	</body>
+    <properties>
+        <title>Module genericattributes openstreetmap</title>
+    </properties>
+    <body>
+        <section name="Module genericattributes openstreetmap">
+            <subsection name="Introduction">
+                <p>Ce module ajoute le fournisseur de carte <b>OpenStreet Map</b> aux questions de géolocalisation du <code>plugin-genericattributes</code>, utilisées par le <code>plugin-forms</code> et le <code>plugin-appointment</code>. La question affiche alors une carte Leaflet (Leaflet 1.9.4 est fourni avec le module) avec les tuiles OpenStreetMap :</p>
+                <ul>
+                    <li>un clic sur la carte place le marqueur, remplit les coordonnées de la question (X, Y) et cherche l'adresse du point par le géocodage inverse de Nominatim ; l'adresse trouvée remplit le champ adresse de la question, et l'identifiant et le type OpenStreetMap du lieu remplissent ses champs <code>idAddress</code> et <code>geometry</code> ; si aucune adresse n'est trouvée, l'adresse déjà saisie est gardée et un message est affiché ;</li>
+                    <li>le bouton <b>Afficher sur la carte</b> place le marqueur aux coordonnées de la question ;</li>
+                    <li>en lecture seule, la carte affiche le marqueur de la réponse.</li>
+                </ul>
+                <p>Sans coordonnées, la carte est centrée sur Paris. Le serveur de tuiles (<code>https://{s}.tile.openstreetmap.org</code>) et le serveur de géocodage (<code>https://nominatim.openstreetmap.org</code>) sont fixés dans <code>genericattributes_openstreetmap.js</code> : aucune propriété ne les change, et le site doit respecter les conditions d'utilisation de ces services publics d'OpenStreetMap.</p>
+            </subsection>
+            <subsection name="Dépendances">
+                <ul>
+                    <li><code>lutece-core</code> 8.1 ou plus ;</li>
+                    <li><code>plugin-genericattributes</code> 3.2 ou plus.</li>
+                </ul>
+            </subsection>
+            <subsection name="Installation">
+                <p>Le module fait partie du <code>forms-starter</code> : un site construit sur ce starter n'a rien à ajouter. Sinon, ajouter la dépendance au <code>pom.xml</code> du site ; sa version est gérée par le BOM Lutece (<code>lutece-bom</code>).</p>
+                <p>
+                    <pre>
+&lt;dependency&gt;
+    &lt;groupId&gt;fr.paris.lutece.plugins&lt;/groupId&gt;
+    &lt;artifactId&gt;module-genericattributes-openstreetmap&lt;/artifactId&gt;
+    &lt;type&gt;lutece-plugin&lt;/type&gt;
+&lt;/dependency&gt;
+                    </pre>
+                </p>
+                <p>Activer le plugin <code>genericattributes-openstreetmap</code> dans <b>Gestion des Plugins</b>. Dans le back office du <code>plugin-forms</code>, choisir <b>OpenStreet Map</b> dans le champ <b>Carte</b> d'une question de géolocalisation.</p>
+            </subsection>
+            <subsection name="Configuration">
+                <p>Propriétés lues par le module, définies dans <code>WEB-INF/conf/plugins/form-openstreetmap.properties</code> et surchargeables dans <code>WEB-INF/conf/override/plugins/</code> :</p>
+                <table>
+                    <tr><th>Propriété</th><th>Valeur dans le fichier</th><th>Rôle</th></tr>
+                    <tr><td><code>genericattributes-openstreetmap.key</code></td><td><code>openstreetmap</code></td><td>Clé du fournisseur, enregistrée avec chaque question de géolocalisation qui l'utilise. Ne pas la changer une fois que des questions utilisent le fournisseur : elles ne le retrouveraient plus, et les templates du <code>plugin-forms</code> testent la valeur <code>openstreetmap</code>.</td></tr>
+                    <tr><td><code>genericattributes-openstreetmap.displayName</code></td><td><code>OpenStreet Map</code></td><td>Nom du fournisseur dans la liste des fournisseurs de carte d'une question de géolocalisation.</td></tr>
+                </table>
+                <p>Le code n'a pas de valeur par défaut pour ces deux propriétés : les garder définies.</p>
+            </subsection>
+            <subsection name="En-têtes de sécurité">
+                <p>Lutece 8 sert les pages avec les en-têtes de sécurité gérés dans <b>Gestion des en-têtes de sécurité</b>.</p>
+                <p><b>Content-Security-Policy</b></p>
+                <p>Le script Liquibase <code>init_core_genericattributes-openstreetmap.sql</code> (LUT-34298) complète, à l'installation du module, les en-têtes Content-Security-Policy de type <code>page</code> : il ajoute <code>https://*.tile.openstreetmap.org</code> à <code>img-src</code> (tuiles) et <code>https://nominatim.openstreetmap.org</code> à <code>connect-src</code> (géocodage). La carte n'a besoin de rien d'autre.</p>
+                <ul>
+                    <li>Le script s'exécute une fois, et pas du tout si une Content-Security-Policy de type <code>page</code> contient déjà <code>tile.openstreetmap.org</code>. Une valeur sans directive <code>img-src</code> ou <code>connect-src</code> n'est pas modifiée.</li>
+                    <li>Si la politique est modifiée ensuite, ou si une exception de l'en-tête Content-Security-Policy couvre une page qui affiche une carte (la valeur d'une exception remplace toute la valeur de l'en-tête), y garder ces deux hôtes.</li>
+                    <li>Ne pas ajouter de valeurs comme <code>*</code>, <code>'unsafe-eval'</code> ou <code>frame-src *</code> : les scripts et les styles du module sont servis par le site lui-même.</li>
+                </ul>
+                <p><b>Cross-Origin-Embedder-Policy</b></p>
+                <p>La valeur par défaut du core est <code>require-corp</code>. Les tuiles sont demandées sans l'option <code>crossOrigin</code> de Leaflet, et les serveurs de tuiles OpenStreetMap n'envoient pas d'en-tête <code>Cross-Origin-Resource-Policy</code> : le navigateur les bloque et la carte reste grise (LUT-32467, correctif attendu dans <code>genericattributes_openstreetmap.js</code>). Les requêtes vers Nominatim ne sont pas concernées. En attendant le correctif, garder la valeur globale de l'en-tête et créer pour cet en-tête une exception limitée aux pages qui affichent une carte, avec la valeur <code>credentialless</code>, par exemple avec le motif d'URL <code>/jsp/site/Portal.jsp?page=forms*</code> pour les formulaires du front office : les tuiles sont alors chargées sans cookies et la page reste isolée des autres origines. Ne pas utiliser <code>unsafe-none</code>.</p>
+                <p>Un motif d'exception (style Ant) est comparé à l'URL avec sa chaîne de requête, et à chaque paramètre de la requête pris seul.</p>
+            </subsection>
+        </section>
+    </body>
 </document>
