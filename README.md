@@ -14,7 +14,7 @@ This module adds the map provider **OpenStreet Map** to the geolocation question
 * the button **Show on the map** places the marker at the coordinates of the question;
 * in read only mode, the map shows the marker of the answer.
 
-Without coordinates, the map is centred on Paris. The tile server ( `https://{s}.tile.openstreetmap.org` ) and the geocoding server ( `https://nominatim.openstreetmap.org` ) are fixed in `genericattributes_openstreetmap.js` : no property changes them, and the site must respect the usage policies of these public OpenStreetMap services.
+Without coordinates, the map is centred on Paris. The tile server ( `https://{s}.tile.openstreetmap.org` by default) and the geocoding server ( `https://nominatim.openstreetmap.org` by default) are set by the properties below; the site must respect the usage policies of the public OpenStreetMap services it uses.
 
 ## Dependencies
 
@@ -48,8 +48,10 @@ Properties read by the module, defined in `WEB-INF/conf/plugins/form-openstreetm
 |-----------------|-----------------|-----------------|
 |  `genericattributes-openstreetmap.key` |  `openstreetmap` | Key of the provider, stored with each geolocation question that uses it. Do not change it once questions use the provider: they would no longer find it, and the templates of `plugin-forms` test the value `openstreetmap` .|
 |  `genericattributes-openstreetmap.displayName` |  `OpenStreet Map` | Name of the provider in the list of map providers of a geolocation question.|
+|  `genericattributes-openstreetmap.tiles.url` |  `https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png` | URL template of the tile server, in the syntax of Leaflet ( `{s}` subdomain, `{z}/{x}/{y}` tile). Its scheme, host and port (never its path) are declared to the Content-Security-Policy ( `img-src` , see below).|
+|  `genericattributes-openstreetmap.geocoder.url` |  `https://nominatim.openstreetmap.org` | Base URL of the Nominatim reverse geocoding service: the map calls `<url>/reverse` . Its scheme, host and port (never its path) are declared to the Content-Security-Policy ( `connect-src` , see below).|
 
-The code has no default value for these two properties: keep them defined.
+The code has no default value for the first two properties: keep them defined. The last two default to the OpenStreetMap services.
 
 ## Security headers
 
@@ -57,11 +59,13 @@ Lutece 8 serves the pages with the security headers managed in **Security header
 
  **Content-Security-Policy** 
 
-The Liquibase script `init_core_genericattributes-openstreetmap.sql` (LUT-34298, LUT-32467) completes, at the installation of the module, each Content-Security-Policy header of type `page` and its custom values defined for URL patterns: it adds `https://*.tile.openstreetmap.org` to `img-src` (tiles) and `https://nominatim.openstreetmap.org` to `connect-src` (geocoding). A site that installed the module in 2.0.x gets the same changes from the upgrade script `update_core_genericattributes-openstreetmap-2.0.0-2.1.0.sql` . Nothing else is needed for the map.
+The module declares to the core the sources the map needs (extension point `IContentSecurityPolicySourceProvider` of lutece-core 8.1, LUT-36145): the scheme, host and port (never the path) of `genericattributes-openstreetmap.tiles.url` in `img-src` ( `https://*.tile.openstreetmap.org` by default: the placeholder `{s}` becomes `*` when it is the whole first label of the host, and gives the hosts of the Leaflet subdomains `a` , `b` and `c` when it is part of a label, as in `https://tile-{s}.example.org` ) and those of `genericattributes-openstreetmap.geocoder.url` in `connect-src` ( `https://nominatim.openstreetmap.org` by default). While the plugin `genericattributes-openstreetmap` is enabled, the core adds them at run time to the Content-Security-Policy and Content-Security-Policy-Report-Only headers and to their custom values by URL pattern, without changing the values stored by the administrator. The **Security header Management** screen lists them in the section of the sources declared by the modules, where the administrator can refuse them, or allow them again. Nothing else is needed for the map, also when a policy or an exception is changed or created afterwards, and when another tile server or geocoding service is configured. A URL from which no valid source can be derived (no host, invalid port, placeholder other than `{s}` in the host) declares nothing for its directive and logs a warning at startup: the policy stays valid, and the source must then be added by hand.
+
+In addition, the Liquibase scripts `init_core_genericattributes-openstreetmap.sql` (installation) and `update_core_genericattributes-openstreetmap-2.0.0-2.1.0.sql` (sites installed in 2.0.x) write the default OpenStreetMap hosts into the stored values of the Content-Security-Policy headers of type `page` and into their custom values (LUT-34298, LUT-32467, LUT-36150). They were written before the core could take the sources of the modules, and are kept so that the sites already installed and the new ones end with the same values.
 
  
-* A value that already holds a source is not changed. A value without `img-src` or `connect-src` directive (custom policy with `default-src` alone, for instance), or that would exceed 1024 characters with the source, is not changed either: the startup log then shows a warning (precondition failed on a changeset of the module), and the two sources must be added by hand in the **Security header Management** screen of the core.
-* If the policy is changed afterwards, or if an exception of the Content-Security-Policy header covers a page that displays a map (the value of an exception replaces the whole value of the header), keep these two hosts in it.
+* The hosts written by these scripts belong to the stored values: refusing the sources of the module does not remove them. To block the OpenStreetMap servers, refuse the sources of the module and also remove these hosts from the values in **Security header Management** . A site that configures another tile server or geocoding service keeps these default OpenStreetMap hosts in its stored values, in addition to the hosts of its own servers declared by the module: they are not needed any more, and only an edit of the stored values (headers and custom values) in **Security header Management** removes them.
+* A value that the scripts could not complete (no `img-src` or `connect-src` directive, or more than 1024 characters) shows a warning in the startup log; the sources declared by the module cover it, unless they are refused or the directive is `'none'` .
 * Do not add values such as `*` , `'unsafe-eval'` or `frame-src *` : the scripts and styles of the module are served by the site itself.
 
  **Cross-Origin-Embedder-Policy** 
@@ -70,7 +74,7 @@ The default value of the core, `require-corp` , needs nothing for the map: the t
 
  **Other headers** 
 
-The security headers of the pages (Content-Security-Policy, Cross-Origin-Embedder-Policy and the others) are managed only by the security headers feature of the core ( **Security header Management** ): the module sets no header itself, and adds what it needs to these headers with its Liquibase init script.
+The security headers of the pages (Content-Security-Policy, Cross-Origin-Embedder-Policy and the others) are managed only by the security headers feature of the core ( **Security header Management** ): the module sets no header itself, and declares to the core the sources it needs.
 
 
 [Maven documentation and reports](https://dev.lutece.paris.fr/plugins/module-genericattributes-openstreetmap/)

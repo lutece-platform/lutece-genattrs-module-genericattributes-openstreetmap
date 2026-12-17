@@ -37,6 +37,9 @@ import fr.paris.lutece.plugins.genericattributes.business.IMapProvider;
 import fr.paris.lutece.portal.service.util.AppPropertiesService;
 import fr.paris.lutece.util.ReferenceItem;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 /**
  * OpenStreetMapProvider : provides Open street map support for Generic Attributes
@@ -48,6 +51,23 @@ public class OpenStreetMapProvider implements IMapProvider
     private static final String PROPERTY_KEY = "genericattributes-openstreetmap.key";
     private static final String PROPERTY_DISPLAYED_NAME = "genericattributes-openstreetmap.displayName";
     private static final String TEMPLATE_HTML = "/admin/plugins/genericattributes/modules/openstreetmap/OpenStreetMapTemplate.html";
+
+    /** Property of the URL template of the tile server (Leaflet syntax: {s} subdomain, {z}/{x}/{y} tile) */
+    public static final String PROPERTY_TILES_URL = "genericattributes-openstreetmap.tiles.url";
+    /** Property of the base URL of the Nominatim geocoding service (the map calls &lt;url&gt;/reverse) */
+    public static final String PROPERTY_GEOCODER_URL = "genericattributes-openstreetmap.geocoder.url";
+    /** Default tile server: the OpenStreetMap tiles */
+    public static final String DEFAULT_TILES_URL = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
+    /** Default geocoding service: the Nominatim service of OpenStreetMap */
+    public static final String DEFAULT_GEOCODER_URL = "https://nominatim.openstreetmap.org";
+
+    @Inject
+    @ConfigProperty( name = PROPERTY_TILES_URL, defaultValue = DEFAULT_TILES_URL )
+    private String _strTilesUrl;
+
+    @Inject
+    @ConfigProperty( name = PROPERTY_GEOCODER_URL, defaultValue = DEFAULT_GEOCODER_URL )
+    private String _strGeocoderUrl;
 
     /**
      * {@inheritDoc}
@@ -74,6 +94,26 @@ public class OpenStreetMapProvider implements IMapProvider
     public String getHtmlCode( )
     {
         return TEMPLATE_HTML;
+    }
+
+    /**
+     * Returns the URL template of the tile server, given to the map by the template
+     *
+     * @return the URL template of the tiles
+     */
+    public String getTilesUrl( )
+    {
+        return _strTilesUrl;
+    }
+
+    /**
+     * Returns the base URL of the geocoding service, given to the map by the template
+     *
+     * @return the base URL of the Nominatim service
+     */
+    public String getGeocoderUrl( )
+    {
+        return _strGeocoderUrl;
     }
 
     /**

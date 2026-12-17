@@ -2,7 +2,10 @@
 	if (window.osmInitMap) {
 		return;
 	}
+	// default servers; the template gives the configured ones (data-tiles-url, data-geocoder-url of the map element), declared to
+	// the Content-Security-Policy of the core by the module
 	const TILES = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+	const GEOCODER = 'https://nominatim.openstreetmap.org';
 	// crossOrigin: the tiles are requested in CORS mode, so the pages served with Cross-Origin-Embedder-Policy
 	// require-corp (default value of the security headers of the core) accept them
 	const OPTIONS = {
@@ -122,9 +125,9 @@
 	}
 
 	// reverse geocoding of the point clicked; null when Nominatim finds no address (sea, error body) or cannot be reached
-	async function reverseGeocode(latlng) {
+	async function reverseGeocode(geocoder, latlng) {
 		try {
-			const response = await fetch('https://nominatim.openstreetmap.org/reverse?format=json&lat=' + latlng.lat + '&lon=' + latlng.lng);
+			const response = await fetch(geocoder.replace(/\/+$/, '') + '/reverse?format=json&lat=' + latlng.lat + '&lon=' + latlng.lng);
 			if (!response.ok) {
 				return null;
 			}
@@ -137,7 +140,7 @@
 
 	async function setLocation(prefix, latlng) {
 		const button = field(prefix, '_gmap_button');
-		const result = await reverseGeocode(latlng);
+		const result = await reverseGeocode(maps[prefix].geocoder, latlng);
 		const address = result ? result.address : {};
 		const city = address.city || address.town || address.village || '';
 		const label = [address.house_number, address.road, address.postcode, city].filter(Boolean).join(' ');
@@ -168,10 +171,10 @@
 			return;
 		}
 		const fields = resolveFieldsPrefix(prefix);
-		maps[prefix] = { map: null, marker: null, fields: fields };
+		maps[prefix] = { map: null, marker: null, fields: fields, geocoder: mapElement.dataset.geocoderUrl || GEOCODER };
 		const latlng = readOnly ? toLatLng(x, y) || coordinates(prefix) : coordinates(prefix);
 		const map = L.map(mapElement).setView(latlng || DEFAULT_CENTER, latlng ? 15 : 10);
-		L.tileLayer(TILES, OPTIONS).addTo(map);
+		L.tileLayer(mapElement.dataset.tilesUrl || TILES, OPTIONS).addTo(map);
 		maps[prefix].map = map;
 		if (latlng) {
 			placeMarker(prefix, latlng);
