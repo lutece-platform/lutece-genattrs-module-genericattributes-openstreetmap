@@ -66,7 +66,7 @@ import org.junit.jupiter.api.Test;
 public class InitCoreSecurityHeaderScriptTest
 {
     private static final Path SCRIPT = Path.of( "src/sql/plugins/genericattributes/modules/openstreetmap/core/init_core_genericattributes-openstreetmap.sql" );
-    private static final Path UPGRADE = Path.of( "src/sql/plugins/genericattributes/modules/openstreetmap/upgrade/update_core_genericattributes-openstreetmap-2.0.0-2.1.0.sql" );
+    private static final Path UPGRADE = Path.of( "src/sql/plugins/genericattributes/modules/openstreetmap/upgrade/update_core_genericattributes-openstreetmap-2.1.0-2.1.1.sql" );
 
     /** init_core_genericattributes-openstreetmap.sql as released in 2.0.0 (LUT-34298), played by the installed sites */
     private static final String INIT_2_0_0 = "-- liquibase formatted sql\n"
